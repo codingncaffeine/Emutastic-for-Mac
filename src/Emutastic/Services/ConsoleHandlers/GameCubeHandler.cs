@@ -53,14 +53,10 @@ namespace Emutastic.Services.ConsoleHandlers
             // dolphin_cpu_core: NOT pre-seeded — OnVariableAnnounced picks the safest
             // non-JIT value from the core's own valid list at runtime
             ["dolphin_dsp_jit"]                = "disabled",
-            ["dolphin_dsp_enable_jit"]         = "disabled",
             ["dolphin_dsp_hle"]                = "enabled",
             ["dolphin_skip_gc_bios"]           = "enabled",
-            // Backend selection is via GET_PREFERRED_HW_RENDER (PreferredHwContext below), NOT this option
-            // — this Dolphin build doesn't even expose dolphin_gfx_backend (only dolphin_renderer). Kept
-            // for Linux builds that do read it; harmless where the key is absent. macOS picks Vulkan via
-            // PreferredHwContext so Dolphin's Vulkan backend drives our libvkpresent HW-render path.
-            ["dolphin_gfx_backend"]            = "OGL",
+            // The core picks its renderer from the context Emutastic offers (PreferredHwContext below:
+            // Vulkan on macOS, via GET_PREFERRED_HW_RENDER); there is no backend option to set.
             ["dolphin_renderer"]               = "Hardware",
             // Shader compilation. macOS/Vulkan: mode 2 = Async (UberShaders) — render immediately with a
             // generic ubershader while specialized shaders compile on a BACKGROUND worker, so no stutter
@@ -80,22 +76,12 @@ namespace Emutastic.Services.ConsoleHandlers
             ["dolphin_efb_scale"]              = "4",
 
             // ── Performance options ──────────────────────────────────────────
-            // EFB copies to texture instead of RAM: avoids expensive VRAM→RAM→VRAM roundtrip.
-            // This alone can be worth 20-30% for GC titles that use EFB effects heavily.
-            ["dolphin_efb_copy_method"]        = "Texture",
-            ["dolphin_efb_copy_to_texture"]    = "enabled",   // alternate key name (core version dependent)
-            // Disable CPU reads from EFB — expensive synchronous stall, most games don't need it.
+            // (EFB copies already go to texture by the core's default, dolphin_efb_to_texture.)
+            // CPU reads from the EFB off: a synchronous stall most games do without. Games that
+            // need them get them per game (ApplyPerGameCoreOptions).
             ["dolphin_efb_access_enable"]      = "disabled",
-            ["dolphin_efb_access"]             = "disabled",  // alternate key name
-            // GPU-side texture decode — offloads format conversion from CPU to GPU.
-            ["dolphin_gpu_texture_decode"]     = "enabled",
-            // No texture filtering at 1x — eliminates bilinear sampling overhead.
-            ["dolphin_texture_filtering"]      = "Nearest",
             // No anisotropic filtering.
             ["dolphin_max_anisotropy"]         = "0",
-            // No MSAA.
-            ["dolphin_video_multisampling"]    = "disabled",
-            ["dolphin_msaa"]                   = "disabled",
             // Widescreen hack adds a clip-space transform pass — skip it.
             ["dolphin_widescreen_hack"]        = "disabled",
         };
