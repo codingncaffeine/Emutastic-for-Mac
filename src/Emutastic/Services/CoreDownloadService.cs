@@ -16,10 +16,10 @@ namespace Emutastic.Services
         public bool Recommended   { get; init; } = true;
         // A core that is not on the buildbot: its zip on the web (a GitHub release), else null.
         public string? ZipUrl     { get; init; }
-        // Data the core reads from beside itself, published apart from the core (HTTPS only):
-        // unpacked into the cores folder, replacing SystemDataRoot, after every install of the core.
+        // Data the core reads from its system directory, published apart from the core (HTTPS only):
+        // unpacked into SystemDataFolder, replacing SystemDataRoot, after every install of the core.
         public string? SystemDataUrl  { get; init; }
-        // The zip's top folder (also where it lands in the cores folder), and a path inside it
+        // The zip's top folder (also its folder name where it lands), and a path inside it
         // whose presence shows the data is installed.
         public string? SystemDataRoot   { get; init; }
         public string? SystemDataMarker { get; init; }
@@ -45,7 +45,8 @@ namespace Emutastic.Services
             new() { FileName = "bsnes_hd_beta_libretro.so",    DisplayName = "bsnes-hd beta (HD Mode 7 / widescreen)", Systems = ["SNES"],             Recommended = false },
             new() { FileName = "mupen64plus_next_libretro.so", DisplayName = "Mupen64Plus-Next",      Systems = ["N64"],                               Recommended = true  },
             new() { FileName = "parallel_n64_libretro.so",     DisplayName = "Parallel N64",          Systems = ["N64"],                               Recommended = false },
-            // Dolphin reads dolphin-emu/Sys beside the core (GameCubeHandler.ResolveSystemDirectory):
+            // Dolphin reads dolphin-emu/Sys from the system directory GameCubeHandler.ResolveSystemDirectory
+            // gives it (on macOS the System folder, see SystemDataFolder):
             // per-game settings (GameSettings/*.ini: FPRF, single-core and other fixes per game),
             // the Gecko code handler, shaders, fonts. libretro publishes it as a separate asset.
             new() { FileName = "dolphin_libretro.so",          DisplayName = "Dolphin",               Systems = ["GameCube"],                          Recommended = true,
@@ -237,7 +238,7 @@ namespace Emutastic.Services
             {
                 if (entry.SystemDataUrl == null || entry.SystemDataMarker == null) continue;
                 if (!File.Exists(Path.Combine(coresFolder, entry.FileName))) continue;
-                if (Directory.Exists(Path.Combine(coresFolder, entry.SystemDataMarker))) continue;
+                if (Directory.Exists(Path.Combine(SystemDataFolder(coresFolder), entry.SystemDataMarker))) continue;
                 void Log(string msg) => CoresLog($"[{DateTime.Now:HH:mm:ss.fff}] [CoreDownload] {entry.FileName} {msg}");
                 try { await InstallSystemDataAsync(entry, coresFolder, Log, ct); }
                 catch (Exception ex) { Log($"system data FAILED: {ex.Message}"); }
@@ -256,6 +257,11 @@ namespace Emutastic.Services
             catch { }
         }
 
+        // Where a core's system data goes: on macOS the System folder, which is the system directory
+        // the cores are given (GameCubeHandler.ResolveSystemDirectory); elsewhere beside the cores.
+        private static string SystemDataFolder(string coresFolder)
+            => OperatingSystem.IsMacOS() ? AppPaths.GetFolder("System") : coresFolder;
+
         // Download the zip, unpack only entries under SystemDataRoot into a staging folder beside
         // the cores (no entry may leave it), then swap it in for the old folder in one rename.
         private static async Task InstallSystemDataAsync(CoreEntry entry, string coresFolder,
@@ -266,9 +272,10 @@ namespace Emutastic.Services
             if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Refusing system data over a non-HTTPS URL: {url}");
             string zipPath = Path.Combine(Path.GetTempPath(), $"emutastic-{root}-{Environment.ProcessId}.zip");
-            string staging = Path.Combine(coresFolder, $".{root}.staging");
-            string target = Path.Combine(coresFolder, root);
-            string old = Path.Combine(coresFolder, $".{root}.old");
+            string dataFolder = SystemDataFolder(coresFolder);
+            string staging = Path.Combine(dataFolder, $".{root}.staging");
+            string target = Path.Combine(dataFolder, root);
+            string old = Path.Combine(dataFolder, $".{root}.old");
             try
             {
                 trace($"system data: {url}");
