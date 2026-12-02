@@ -95,6 +95,20 @@ namespace Emutastic.Services
             Log($"Throttle set to {maxThreads} threads");
         }
 
+        // ScreenScraper has no Triforce system; it lists the Triforce games under Arcade (MAME).
+        private const int ArcadeSystemId = 75;
+
+        private static Triforce.TriforceDiscInfo? TriforceDiscFor(string console, string? romPath)
+            => console == "GameCube" ? Triforce.TriforceDisc.Detect(romPath) : null;
+
+        /// <summary>The ScreenScraper system for a game: its console's, except a Triforce
+        /// arcade disc (filed as GameCube here) is looked up as Arcade.</summary>
+        private static bool TryGetSystemId(string console, string? romPath, out int systemId)
+        {
+            if (TriforceDiscFor(console, romPath) != null) { systemId = ArcadeSystemId; return true; }
+            return SystemIds.TryGetValue(console, out systemId);
+        }
+
         // Maps our internal console tags → ScreenScraper numeric system IDs
         private static readonly Dictionary<string, int> SystemIds = new()
         {
@@ -149,6 +163,9 @@ namespace Emutastic.Services
             _http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             _http.DefaultRequestHeaders.Add("User-Agent", $"{SoftName}/1.0");
         }
+
+        private static string Trunc(string s, int n)
+            => string.IsNullOrEmpty(s) || s.Length <= n ? s : s[..n].ReplaceLineEndings(" ") + "…";
 
         internal static void Log(string msg)
         {
@@ -274,6 +291,15 @@ namespace Emutastic.Services
         /// </summary>
         private static IEnumerable<string> BuildRomNomCandidates(string console, string romPath)
         {
+            // Triforce (looked up under Arcade): the file's cleaned title as an arcade set,
+            // the file name itself, then the name the disc gives the board.
+            if (TriforceDiscFor(console, romPath) is { } tri)
+            {
+                yield return RomService.CleanTitle(Path.GetFileName(romPath)) + ".zip";
+                yield return Path.GetFileName(romPath);
+                if (tri.BoardName.Length > 0) yield return tri.BoardName + ".zip";
+                yield break;
+            }
             yield return Path.GetFileName(romPath);
         }
 
@@ -319,7 +345,7 @@ namespace Emutastic.Services
             if (CannotScrape(username, password))
                 return null;
 
-            if (!SystemIds.TryGetValue(console, out int systemId)) return null;
+            if (!TryGetSystemId(console, romPath, out int systemId)) return null;
 
             string cacheKey = string.IsNullOrWhiteSpace(romHash)
                 ? Convert.ToHexString(System.Security.Cryptography.MD5.HashData(
@@ -436,7 +462,7 @@ namespace Emutastic.Services
             if (CannotScrape(username, password))
                 return new BoxArt3DResult { ErrorMessage = "ScreenScraper not configured" };
 
-            if (!SystemIds.TryGetValue(console, out int systemId))
+            if (!TryGetSystemId(console, romPath, out int systemId))
             {
                 Log($"3D art: console '{console}' not supported (no systemId mapping)");
                 return new BoxArt3DResult { ErrorMessage = $"Console '{console}' not supported" };
@@ -545,7 +571,7 @@ namespace Emutastic.Services
             if (CannotScrape(username, password))
                 return null;
 
-            if (!SystemIds.TryGetValue(console, out int systemId)) return null;
+            if (!TryGetSystemId(console, romPath, out int systemId)) return null;
 
             string cacheKey = string.IsNullOrWhiteSpace(romHash)
                 ? Convert.ToHexString(System.Security.Cryptography.MD5.HashData(
@@ -630,7 +656,7 @@ namespace Emutastic.Services
         {
             if (CannotScrape(username, password))
                 return null;
-            if (!SystemIds.TryGetValue(console, out int systemId))
+            if (!TryGetSystemId(console, romPath, out int systemId))
                 return null;
             // Session-sticky quota guard — once exhausted, every subsequent call
             // short-circuits so the caller's fallback path (ADB) takes over.
@@ -677,7 +703,11 @@ namespace Emutastic.Services
                         return null;
                     }
 
-                    if (!response.IsSuccessStatusCode) continue;
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        Log($"Metadata: no match for '{candidate}' (systemId={systemId}, HTTP {statusCode}: {Trunc(json, 80)})");
+                        continue;
+                    }
 
                     var parsed = ExtractMetadata(json);
                     if (parsed != null) return parsed;
@@ -882,7 +912,7 @@ namespace Emutastic.Services
         {
             if (CannotScrape(username, password))
                 return new ManualResult { ErrorMessage = "ScreenScraper not configured" };
-            if (!SystemIds.TryGetValue(console, out int systemId))
+            if (!TryGetSystemId(console, romPath, out int systemId))
                 return new ManualResult { ErrorMessage = $"Console '{console}' not supported" };
             if (_quotaExhausted)
                 return new ManualResult { OverQuota = true, ErrorMessage = "ScreenScraper daily request limit reached" };
