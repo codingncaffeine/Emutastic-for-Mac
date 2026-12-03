@@ -241,6 +241,19 @@ namespace Emutastic.Services
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MESA_SHADER_CACHE_MAX_SIZE")))
                 psi.Environment["MESA_SHADER_CACHE_MAX_SIZE"] = "12G";
 
+            // macOS: cores that load the Vulkan loader themselves (dolphin_libretro from 2026-09 on calls
+            // dlopen("libvulkan.1.dylib") in its device negotiation and aborts if that fails, then
+            // crashes in context_reset) must find the libvulkan.1.dylib shipped beside the app binary —
+            // the same image libvkpresent already loads, so one loader serves both. A bare-name dlopen
+            // never searches @rpath, only the DYLD paths, which dyld reads at process start.
+            if (OperatingSystem.IsMacOS())
+            {
+                string fallback = AppContext.BaseDirectory.TrimEnd('/') + ":/usr/local/lib:/usr/lib";
+                string? existing = Environment.GetEnvironmentVariable("DYLD_FALLBACK_LIBRARY_PATH");
+                psi.Environment["DYLD_FALLBACK_LIBRARY_PATH"] =
+                    string.IsNullOrEmpty(existing) ? fallback : existing + ":" + fallback;
+            }
+
             // macOS native single-window EmuTV: render headless into shared IOSurfaces (the parent composites
             // them in its own window) instead of opening a separate game window. Set ONLY for embedded couch
             // launches — every other launch path keeps its own window, unchanged.
