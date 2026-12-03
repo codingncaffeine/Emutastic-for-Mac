@@ -105,6 +105,9 @@ namespace Emutastic.Services
                   Systems     = e.Systems,
                   Recommended = e.Recommended,
                   ZipUrl      = e.ZipUrl,
+                  SystemDataUrl    = e.SystemDataUrl,
+                  SystemDataRoot   = e.SystemDataRoot,
+                  SystemDataMarker = e.SystemDataMarker,
               }).ToList();
 
         // ── Infrastructure ────────────────────────────────────────────────────
