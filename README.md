@@ -8,19 +8,13 @@ A native **macOS** emulator frontend for Apple Silicon that brings features rare
 Mac: **RetroAchievements with hardcore-mode compliance, GitHub cloud sync of your saves and library,
 launch-time ROM-hack patching, in-app game manuals, gameplay recording, and a deep visual theme editor**.
 Your collection is organized by console in a clean library; emulation is handled by
-[libretro](https://www.libretro.com/) cores loaded at runtime — no cores are bundled.
+[libretro](https://www.libretro.com/) cores loaded at runtime, downloaded in-app — no cores are bundled.
 
 It's the same app as the [Windows](https://github.com/codingncaffeine/Emutastic) and
 [Linux](https://github.com/codingncaffeine/Emutastic-For-Linux) builds, with the platform layer rebuilt
 for the Mac: **.NET 10 + Avalonia (Avalonia.Native)**, a native **Metal/OpenGL** presenter, **SDL3 /
 CoreAudio** audio, **SDL3 / GameController** input, **VideoToolbox** hardware recording, and `dlopen`
 core loading.
-
-> **🚧 Status — early port, in active development.** The native library/UI runs on Apple Silicon today
-> (window, theming, every Preferences tab, library navigation). Still being brought up: the game-host
-> present path (so games actually render), SDL3 audio + controllers, video recording, snap-video
-> previews, libretro core download wiring (`apple/osx/arm64`), and `.app` packaging + signing. The
-> highlights and feature list below describe the **target** — parity with the Windows and Linux builds.
 
 > **Legal notice:** This project is a frontend only. It does not include, distribute, or facilitate the
 > acquisition of any copyrighted software, ROM images, BIOS files, or other proprietary system files.
@@ -50,7 +44,8 @@ core loading.
 
 **Compared to the Windows build,** the Mac port now leaves out just one thing: the high-end **PlayStation 2
 / PlayStation 3** cores, which have no Apple Silicon libretro build. Everything else — **EmuTV** included
-(new in v0.7.9) — is the same app.
+(new in v0.7.9) — is the same app. (The original Xbox and the Xbox 360 are Linux-only: their cores need
+hardware virtualization and a Vulkan path that exist only in the Linux build.)
 
 ---
 
@@ -143,7 +138,7 @@ just means the signing certificate changed.)*
 ## Supported Systems
 
 <details>
-<summary><strong>35 of 36 systems playable on Apple Silicon</strong> — PlayStation 2 excluded (click to expand)</summary>
+<summary><strong>Over 30 systems on Apple Silicon</strong> — every one in the Windows build but PlayStation 2 and 3 (click to expand)</summary>
 
 | System | Tag | Core (priority order) | BIOS |
 |---|---|---|---|
@@ -151,7 +146,7 @@ just means the signing certificate changed.)*
 | Famicom Disk System | FDS | nestopia | `disksys.rom` |
 | SNES | SNES | snes9x → bsnes | No |
 | Nintendo 64 | N64 | mupen64plus_next → parallel_n64 | No |
-| GameCube | GameCube | dolphin | No |
+| GameCube (+ Triforce arcade discs) | GameCube | dolphin | No (Triforce: `segaboot.gcm`) |
 | Game Boy | GB | mgba → gambatte → sameboy | No |
 | Game Boy Color | GBC | mgba → gambatte → sameboy | No |
 | Game Boy Advance | GBA | mgba | Optional |
@@ -183,12 +178,14 @@ just means the signing certificate changed.)*
 | Vectrex | Vectrex | vecx | No |
 | 3DO | 3DO | opera | `panafz10.bin` |
 | Philips CD-i | CDi | same_cdi | No |
+| Commodore 64 | C64 | kernal64 | BASIC, KERNAL + character ROMs |
 
 </details>
 
 Cores are downloaded from the **Apple Silicon** libretro build servers
 (`buildbot.libretro.com/nightly/apple/osx/arm64`) on demand — the same lineup as upstream, as `.dylib`.
-Every system above has an Apple Silicon core **except PlayStation 2**.
+Kernal64, our own Commodore 64 core, comes from its own GitHub releases and updates from **Preferences →
+Cores** the same way. Every system above has an Apple Silicon core **except PlayStation 2**.
 
 ¹ **PlayStation 2 is not supported on Apple Silicon.** The `pcsx2` (LRPS2) libretro core has no
 `apple/osx/arm64` build, and no other libretro core covers PS2; it may return if an upstream arm64 build
@@ -219,6 +216,13 @@ the executable in portable mode). The app also checks each system's ROM folder.
 **3DO** — Any of: `panafz10.bin`, `panafz1j.bin`, `goldstar.bin`
 
 **Famicom Disk System** — `disksys.rom`
+
+**Triforce** (arcade discs, under GameCube) — the board's boot firmware `segaboot.gcm`; drop it on
+**Preferences → System Files**, where it appears under Triforce whatever the file is called.
+
+**Commodore 64** — in the `kernal64/` subfolder: `basic.901226-01.bin`, `kernal.901227-03.bin` and
+`characters.901225-01.bin` (or the C64C's combined `64c.251913-01.bin` in place of the first two); the 1541
+drive ROM for disks. **Preferences → System Files** lists them all.
 
 </details>
 
@@ -463,7 +467,8 @@ of them; the in-app core manager downloads them from the libretro build servers 
 unchanged from upstream (Nestopia, snes9x, mGBA, Genesis Plus GX, Mednafen/Beetle, Dolphin, PPSSPP,
 Flycast, FBNeo, MAME 2003-Plus, and more) — see the upstream
 [Emutastic credits](https://github.com/codingncaffeine/Emutastic#credits) for the full per-core author
-list. Please support those projects directly.
+list. Please support those projects directly. The Commodore 64 core,
+[Kernal64](https://github.com/codingncaffeine/Kernal64), is our own project.
 
 **Frameworks & libraries** (the macOS port shares the Linux port's cross-platform stack):
 
