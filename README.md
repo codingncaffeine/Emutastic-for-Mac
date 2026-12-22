@@ -179,13 +179,14 @@ just means the signing certificate changed.)*
 | 3DO | 3DO | opera | `panafz10.bin` |
 | Philips CD-i | CDi | same_cdi | No |
 | Commodore 64 | C64 | kernal64 | BASIC, KERNAL + character ROMs |
+| Tiger Game.com | GameCom | tigerbyte | `internal.bin`, `external.bin` |
 
 </details>
 
 Cores are downloaded from the **Apple Silicon** libretro build servers
 (`buildbot.libretro.com/nightly/apple/osx/arm64`) on demand — the same lineup as upstream, as `.dylib`.
-Kernal64, our own Commodore 64 core, comes from its own GitHub releases and updates from **Preferences →
-Cores** the same way. Every system above has an Apple Silicon core **except PlayStation 2**.
+Our own cores, Kernal64 for the Commodore 64 and Tigerbyte for the Tiger Game.com, come from their own GitHub
+releases and update from **Preferences → Cores** the same way. Every system above has an Apple Silicon core **except PlayStation 2**.
 
 ¹ **PlayStation 2 is not supported on Apple Silicon.** The `pcsx2` (LRPS2) libretro core has no
 `apple/osx/arm64` build, and no other libretro core covers PS2; it may return if an upstream arm64 build
@@ -223,6 +224,8 @@ the executable in portable mode). The app also checks each system's ROM folder.
 **Commodore 64** — in the `kernal64/` subfolder: `basic.901226-01.bin`, `kernal.901227-03.bin` and
 `characters.901225-01.bin` (or the C64C's combined `64c.251913-01.bin` in place of the first two); the 1541
 drive ROM for disks. **Preferences → System Files** lists them all.
+
+**Tiger Game.com** — `internal.bin` and `external.bin`, the console's two system ROMs. Both are required.
 
 </details>
 
@@ -468,7 +471,8 @@ unchanged from upstream (Nestopia, snes9x, mGBA, Genesis Plus GX, Mednafen/Beetl
 Flycast, FBNeo, MAME 2003-Plus, and more) — see the upstream
 [Emutastic credits](https://github.com/codingncaffeine/Emutastic#credits) for the full per-core author
 list. Please support those projects directly. The Commodore 64 core,
-[Kernal64](https://github.com/codingncaffeine/Kernal64), is our own project.
+[Kernal64](https://github.com/codingncaffeine/Kernal64), and the Tiger Game.com core,
+[Tigerbyte](https://github.com/codingncaffeine/Tigerbyte), are our own projects.
 
 **Frameworks & libraries** (the macOS port shares the Linux port's cross-platform stack):
 

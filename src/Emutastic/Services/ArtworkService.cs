@@ -86,6 +86,7 @@ namespace Emutastic.Services
             { "Vectrex",      "GCE - Vectrex"                                  },
             { "3DO",          "The 3DO Company - 3DO"                          },
             { "CDi",          "Philips - CD-i"                                 },
+            { "GameCom",      "Tiger - Game.com"                               },
             { "NeoGeo",       "SNK - Neo Geo"                                  },
             { "NeoCD",        "SNK - Neo Geo CD"                               },
             { "Arcade",       "FBNeo - Arcade Games"                           },
@@ -924,7 +925,8 @@ namespace Emutastic.Services
             if (result == null)
                 result = await LookupByHashAsync(md5Hash);
             bool triforce = IsTriforceDisc(console, romPath);
-            if (result == null && !string.IsNullOrWhiteSpace(romPath) && !triforce)
+            // OpenVGDB has no Game.com games: a match by name would be another console's game.
+            if (result == null && !string.IsNullOrWhiteSpace(romPath) && !triforce && console != "GameCom")
                 result = await LookupByFilenameAsync(romPath);   // GameCube names only: wrong for Triforce
 
             // ── Tier 3: cleaned filename last resort. Arcade/NeoGeo get the

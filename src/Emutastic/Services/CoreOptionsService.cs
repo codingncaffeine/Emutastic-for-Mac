@@ -60,6 +60,7 @@ namespace Emutastic.Services
                 "fbneo" => "FBNeo (Final Burn Neo)", "geolith" => "Geolith (Neo Geo)",
                 "mame2003_plus" => "MAME 2003-Plus", "mednafen_psx_hw" => "Mednafen PSX HW (Beetle)",
                 "kernal64" => "Kernal64",
+                "tigerbyte" => "Tigerbyte",
                 _ => name.Length == 0 ? name : char.ToUpper(name[0]) + name[1..].Replace("_", " "),
             };
         }
@@ -103,6 +104,7 @@ namespace Emutastic.Services
             ["opera_libretro"]            = "3DO",
             ["parallel_n64_libretro"]     = "N64",
             ["kernal64_libretro"]         = "C64",
+            ["tigerbyte_libretro"]        = "GameCom",
             ["picodrive_libretro"]        = "Sega32X",
             ["ppsspp_libretro"]           = "PSP",
             ["prosystem_libretro"]        = "Atari7800",

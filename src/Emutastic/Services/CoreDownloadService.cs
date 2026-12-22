@@ -91,6 +91,10 @@ namespace Emutastic.Services
             // Commodore 64: Kernal64, our own C64 core. Not on the buildbot: its releases on GitHub (the newest published one).
             new() { FileName = "kernal64_libretro.so",         DisplayName = "Kernal64",              Systems = ["C64"],                               Recommended = true,
                     ZipUrl = "https://github.com/codingncaffeine/Kernal64/releases/latest/download/kernal64_libretro-macos-arm64.zip" },
+
+            // Tiger Game.com: Tigerbyte, our own core. Not on the buildbot: its releases on GitHub (the newest published one).
+            new() { FileName = "tigerbyte_libretro.so",        DisplayName = "Tigerbyte (Game.com)",  Systems = ["GameCom"],                           Recommended = true,
+                    ZipUrl = "https://github.com/codingncaffeine/Tigerbyte/releases/latest/download/tigerbyte_libretro-macos-arm64.zip" },
         };
 
         // macOS/Windows: the catalog FileNames above are Linux ".so" names; resolve each to the
