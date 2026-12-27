@@ -39,8 +39,9 @@ for f in Emutastic.dll libSDL3.dylib libvkpresent.dylib librcheevos.dylib libcor
 done
 # Nothing may depend on a library from the build machine.
 for f in "$BIN"/*.dylib "$BIN/Emutastic"; do
-    otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -v "/$(basename "$f" .dylib)[.0-9]*dylib$" |
-        grep -E '^(/opt|/usr/local)' && { echo "ERROR: $f needs the library above" >&2; exit 1; }
+    own=$(otool -D "$f" | tail -n 1)   # a library also lists its own name
+    needs=$(otool -L "$f" | awk '/^\t/{print $1}' | grep -vxF "$own" | grep -E '^(/opt|/usr/local)' || true)
+    [ -z "$needs" ] || { echo "ERROR: $(basename "$f") needs $needs" >&2; exit 1; }
 done
 
 xattr -cr "$APP"
