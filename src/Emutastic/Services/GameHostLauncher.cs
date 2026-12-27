@@ -32,6 +32,8 @@ namespace Emutastic.Services
         /// playSeconds). Feeds PlayCount/LastPlayed/TotalPlayTimeSeconds (Recently Played view,
         /// detail-card stat pills). The parent owns the DB.</summary>
         public static Action<Models.Game, int>? OnPlayStats;
+        /// <summary>Set once by MainWindow: stores a game's new RomPath (called off the UI thread).</summary>
+        public static Action<Models.Game>? OnRomPathChanged;
         /// <summary>Fired when a host spawns with a known Game — MainWindow uses it to
         /// pre-fetch friend leaderboard ranks for the LB-toast decision.</summary>
         public static Action<Models.Game>? OnGameLaunching;
@@ -89,6 +91,31 @@ namespace Emutastic.Services
         public static void Launch(string corePath, string romPath, string console,
             Models.Game? game, string? loadStatePath, Action<GameHostResult?>? onExit = null, bool fullscreen = false,
             bool embedded = false)
+        {
+            // A zipped C64 game imported before archives were unpacked: Kernal64 does not open archives, so it is
+            // unpacked now and the library entry points at the result from here on.
+            if (console.Equals("C64", StringComparison.OrdinalIgnoreCase)
+                && ZipRomExtractor.IsArchiveExtension(Path.GetExtension(romPath)))
+            {
+                _ = Task.Run(async () =>
+                {
+                    string? unpacked = await ZipRomExtractor.ExtractAsync(romPath, console).ConfigureAwait(false);
+                    if (unpacked != null && game != null)
+                    {
+                        game.RomPath = unpacked;
+                        try { OnRomPathChanged?.Invoke(game); }
+                        catch (Exception ex) { Trace.WriteLine($"[Launcher] could not store the unpacked path: {ex.Message}"); }
+                    }
+                    // Nothing usable inside: the core says so on screen.
+                    Dispatcher.UIThread.Post(() => LaunchResolved(corePath, unpacked ?? romPath, console, game, loadStatePath, onExit, fullscreen, embedded));
+                });
+                return;
+            }
+            LaunchResolved(corePath, romPath, console, game, loadStatePath, onExit, fullscreen, embedded);
+        }
+
+        private static void LaunchResolved(string corePath, string romPath, string console,
+            Models.Game? game, string? loadStatePath, Action<GameHostResult?>? onExit, bool fullscreen, bool embedded)
         {
             // GL present is now the DEFAULT path: the separate --game-host process runs the decoupled
             // pacing (audio-clock emu thread + vsync present thread), which on this hardware gives correct
@@ -201,6 +228,12 @@ namespace Emutastic.Services
                     string turbo = string.Join(";", Enumerable.Range(0, 4)
                         .Select(p => App.Configuration.GetValue($"turbo_p{p}_{game.Id}", "")));
                     if (turbo != ";;;") { psi.ArgumentList.Add("--turbo"); psi.ArgumentList.Add(turbo); }
+
+                    if (console == "C64" && C64VideoStandard.Get(game.Id) is { Length: > 0 } video)
+                    {
+                        psi.ArgumentList.Add("--c64-video");
+                        psi.ArgumentList.Add(video);
+                    }
 
                     // Per-game remembered window size (saved at session end via "save-win-size").
                     int gw = App.Configuration.GetValue($"gameWin_{game.Id}_w", 0);

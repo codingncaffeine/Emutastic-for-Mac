@@ -759,6 +759,7 @@ public partial class MainWindow : Window
         // session end — DB row + the in-memory Game object, so open views (detail card stat
         // pills, Recently Played) reflect the session without a library reload. Off-UI thread;
         // DB writes are thread-safe and the Game property setters are plain fields.
+        Services.GameHostLauncher.OnRomPathChanged = g => _db?.UpdateRomPath(g.Id, g.RomPath);
         Services.GameHostLauncher.OnPlayStats = (g, seconds) =>
         {
             try
@@ -1949,6 +1950,16 @@ public partial class MainWindow : Window
                 string? done = await new HardDriveWindow(game, corePath).ShowDialog<string?>(this);
                 if (done != null) _vm!.SetStatus(done, autoClear: true);
             })));
+            string current = Services.C64VideoStandard.Get(game.Id);
+            var video = new MenuItem { Header = "📺  Video Standard" };
+            foreach (var (value, label) in Services.C64VideoStandard.Choices)
+                video.Items.Add(MenuAction((current == value ? "✓ " : "    ") + label, () =>
+                {
+                    Services.C64VideoStandard.Set(game.Id, value);
+                    App.Configuration!.ScheduleSave();
+                    _vm!.SetStatus($"{game.Title}: {label}, from the next launch", autoClear: true);
+                }));
+            items.Add(video);
         }
 
         // ── Play Save State submenu (first 10, newest first — matches upstream) ──
