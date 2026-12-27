@@ -12,3 +12,5 @@
 - **Commodore 64 loading times** — Automatic fast loading now picks its faster setting on computers that can handle it.
 
 Update Kernal64 in *Preferences → Cores* to get Skip Loading and the other Commodore 64 improvements.
+
+After you update, macOS may ask you to allow access to your folders or your Keychain once more, because this release is signed with a new certificate. Click **Allow** and it will remember your choice.
