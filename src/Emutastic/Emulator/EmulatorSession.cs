@@ -125,6 +125,7 @@ namespace Emutastic.Emulator
         // (0 none, 1 floppy, 2 tape); the core is only called from the emu thread.
         private int _newBlankMedia;
         private int _nextDiskAsked;   // the cog's Next Disk row, for the emu thread
+        private int _skipLoadingAsked;   // the cog's Skip Loading row, for the emu thread
         private SetEjectStateFn? _setEjectState;
         private SetImageIndexFn? _setImageIndex;
         private GetEjectStateFn? _getEjectState;
@@ -1392,6 +1393,8 @@ namespace Emutastic.Emulator
                     bool canInsert = _addImageIndex != null && _replaceImageIndex != null;
                     // A computer's keyboard has no disk-swap key of its own, so the swap is here as well as on the chord.
                     m.Add(("Next Disk", _diskControlAvailable, null, _diskControlAvailable ? "\x01C64NEXT" : null));
+                    bool canSkip = _core != null && Services.C64SkipLoading.Supported(_core.NativeHandle);
+                    m.Add(("Skip Loading", canSkip, null, canSkip ? "\x01C64SKIP" : null));
                     m.Add(("New Blank Floppy Disk", canInsert, null, canInsert ? "\x01C64DISK" : null));
                     m.Add(("New Blank Tape", canInsert, null, canInsert ? "\x01C64TAPE" : null));
                 }
@@ -1676,6 +1679,11 @@ namespace Emutastic.Emulator
                         else if (key == "\x01C64NEXT")
                         {
                             Interlocked.Exchange(ref _nextDiskAsked, 1);
+                            cogMenu = null;
+                        }
+                        else if (key == "\x01C64SKIP")
+                        {
+                            Interlocked.Exchange(ref _skipLoadingAsked, 1);
                             cogMenu = null;
                         }
                         else if (key == "\x01C64DISK" || key == "\x01C64TAPE")
@@ -3130,6 +3138,8 @@ namespace Emutastic.Emulator
             int blank = Interlocked.Exchange(ref _newBlankMedia, 0);
             if (blank != 0) InsertNewBlankMedia(tape: blank == 2);
             if (Interlocked.Exchange(ref _nextDiskAsked, 0) != 0) SwapToNextDisk();
+            if (Interlocked.Exchange(ref _skipLoadingAsked, 0) != 0 && _core != null)
+                Services.C64SkipLoading.Toggle(_core.NativeHandle);
         }
 
         // Cycle to the next disc image (eject → set index → deferred re-insert), mirroring RetroArch's
@@ -4198,6 +4208,8 @@ namespace Emutastic.Emulator
             if (_testShot > 0 && ++_testShotPolls == _testShot) TakeScreenshot();
             if (_testNextDiskAt > 0 && ++_testNextDiskPolls == _testNextDiskAt)
                 Interlocked.Exchange(ref _nextDiskAsked, 1);   // as the cog row does
+            if (_testSkipLoadingAt > 0 && ++_testSkipLoadingPolls == _testSkipLoadingAt)
+                Interlocked.Exchange(ref _skipLoadingAsked, 1);   // as the cog row does
             if (_testNewMediaAt > 0 && ++_testNewMediaPolls == _testNewMediaAt)
                 Interlocked.Exchange(ref _newBlankMedia, _testNewMediaTape ? 2 : 1);   // as the cog row does
         }
@@ -4212,6 +4224,10 @@ namespace Emutastic.Emulator
         // Test hook: EMUTASTIC_TEST_NEXTDISK=POLL asks for the next disk at that input poll, as the cog's row does.
         private readonly int _testNextDiskAt = int.TryParse(Environment.GetEnvironmentVariable("EMUTASTIC_TEST_NEXTDISK"), out int nd) ? nd : 0;
         private int _testNextDiskPolls;
+
+        // Test hook: EMUTASTIC_TEST_SKIPLOADING=POLL asks to skip the loading at that input poll, as the cog's row does.
+        private readonly int _testSkipLoadingAt = int.TryParse(Environment.GetEnvironmentVariable("EMUTASTIC_TEST_SKIPLOADING"), out int sl) ? sl : 0;
+        private int _testSkipLoadingPolls;
 
         // Test hook: EMUTASTIC_TEST_SHOT=POLL takes the session's own screenshot (as F12 does) at that input poll.
         private readonly int _testShot = int.TryParse(Environment.GetEnvironmentVariable("EMUTASTIC_TEST_SHOT"), out int shot) ? shot : 0;
