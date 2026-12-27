@@ -1,0 +1,78 @@
+name: macOS app
+
+# Run by hand: builds Emutastic.app, tests it and keeps the zip as an artifact of the run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Emutastic.app (arm64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Vulkan headers and loader
+        run: brew install --quiet vulkan-headers vulkan-loader
+      - name: Generate Secrets.cs
+        env:
+          OAUTH: ${{ secrets.OAUTH_CLIENT_ID }}
+          DEVID: ${{ secrets.SCREENSCRAPER_DEV_ID }}
+          DEVPASS: ${{ secrets.SCREENSCRAPER_DEV_PASS }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          v = [os.environ[k] for k in ('OAUTH', 'DEVID', 'DEVPASS')]
+          assert all(v), 'a repository secret is missing'
+          names = ('GitHubOAuthClientId', 'ScreenScraperDevId', 'ScreenScraperDevPass')
+          body = '\n'.join(f'        public const string {n} = {json.dumps(x)};' for n, x in zip(names, v))
+          open('src/Emutastic/Secrets.cs', 'w').write(
+              'namespace Emutastic\n{\n    internal static class Secrets\n    {\n' + body + '\n    }\n}\n')
+          PY
+      - name: Import the signing certificate
+        env:
+          CERT: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          if [ -z "$CERT" ]; then echo "No certificate: this build is for testing only."; exit 0; fi
+          K=$RUNNER_TEMP/sign.keychain-db; P=$(uuidgen)
+          echo "$CERT" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$P" "$K"
+          security set-keychain-settings -lut 3600 "$K"
+          security unlock-keychain -p "$P" "$K"
+          security import "$RUNNER_TEMP/cert.p12" -k "$K" -P "$PASS" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$P" "$K" > /dev/null
+          security list-keychains -d user -s "$K" login.keychain-db
+          id=$(security find-identity -p codesigning "$K" | awk '/Emutastic Code Signing/{print $2; exit}')
+          [ -n "$id" ] || { echo "The certificate holds no usable identity." >&2; exit 1; }
+          echo "SIGN_ID=$id" >> "$GITHUB_ENV"
+      - name: Build
+        run: packaging/macos/ci-build.sh
+      - name: Test the zipped app
+        run: |
+          T=$RUNNER_TEMP/t; mkdir "$T"; ditto -x -k packaging/out/*.zip "$T"
+          codesign --verify --deep --strict "$T/Emutastic.app"
+          B=$T/Emutastic.app/Contents/MacOS/Emutastic; bad=0
+          for t in input keyboard c64-archives hardcore triforce vfs; do
+            "$B" --selftest-$t > "$T/$t.log" 2>&1 & p=$!
+            ( sleep 120; kill $p 2>/dev/null ) & w=$!
+            if wait $p; then echo "ok $t"; else echo "FAILED $t"; tail -30 "$T/$t.log"; bad=1; fi
+            kill $w 2>/dev/null || true
+          done
+          "$B" > "$T/run.log" 2>&1 & p=$!
+          sleep 20
+          if kill -0 $p 2>/dev/null; then echo "ok still running after 20 s"; screencapture -x "$RUNNER_TEMP/window.png" || true; kill $p
+          else echo "FAILED to stay open"; tail -40 "$T/run.log"; bad=1; fi
+          exit $bad
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: ${{ env.SIGN_ID && 'emutastic-macos' || 'emutastic-macos-TEST-ONLY' }}
+          path: |
+            packaging/out/*.zip
+            ${{ runner.temp }}/window.png
